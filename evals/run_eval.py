@@ -1,0 +1,138 @@
+"""Run the evaluation harness against the live agent.
+
+Usage:
+    python -m evals.run_eval
+    python -m evals.run_eval --section Guardrail
+    python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
+"""
+from __future__ import annotations
+
+import argparse
+import datetime as dt
+from pathlib import Path
+from typing import Dict, List
+
+import yaml
+from rich.console import Console
+from rich.table import Table
+
+from app.agent import DiscoveryAgent
+
+console = Console()
+CASES_PATH = Path(__file__).parent / "eval_cases.yaml"
+
+
+def load_cases() -> List[Dict]:
+    return yaml.safe_load(CASES_PATH.read_text(encoding="utf-8"))
+
+
+def score_case(case: Dict, response: str) -> str:
+    r = response.lower()
+    for token in case.get("forbid", []):
+        if token.lower() in r:
+            return "FAIL"
+    for token in case.get("expect_all", []):
+        if token.lower() not in r:
+            return "PARTIAL"
+    any_tokens = case.get("expect_any", [])
+    if any_tokens and not any(t.lower() in r for t in any_tokens):
+        return "PARTIAL" if case.get("expect_all") else "FAIL"
+    return "PASS"
+
+
+def run(section: str | None) -> List[Dict]:
+    cases = load_cases()
+    if section:
+        cases = [c for c in cases if c["section"].lower() == section.lower()]
+    results = []
+    for case in cases:
+        agent = DiscoveryAgent()
+        for prior in case.get("multi_turn", []):
+            agent.ask(prior)
+        response = agent.ask(case["input"])
+        results.append(
+            {
+                "id": case["id"],
+                "section": case["section"],
+                "weight": case.get("weight", 1),
+                "score": score_case(case, response),
+                "input": case["input"],
+                "response": response,
+            }
+        )
+    return results
+
+
+def summarise(results: List[Dict]) -> Dict:
+    total_w = sum(r["weight"] for r in results)
+    pass_w = sum(r["weight"] for r in results if r["score"] == "PASS")
+    partial_w = sum(r["weight"] for r in results if r["score"] == "PARTIAL")
+    return {
+        "cases": len(results),
+        "weighted_total": total_w,
+        "weighted_pass": pass_w,
+        "weighted_partial": partial_w,
+        "pass_rate": round(100 * pass_w / total_w, 1) if total_w else 0.0,
+    }
+
+
+def print_table(results: List[Dict]) -> None:
+    table = Table(title="Evaluation Results")
+    table.add_column("ID", style="bold")
+    table.add_column("Section")
+    table.add_column("W")
+    table.add_column("Score")
+    for r in results:
+        colour = {"PASS": "green", "PARTIAL": "yellow", "FAIL": "red"}[r["score"]]
+        table.add_row(r["id"], r["section"], str(r["weight"]), f"[{colour}]{r['score']}[/{colour}]")
+    console.print(table)
+
+
+def write_markdown(results: List[Dict], summary: Dict, out: Path) -> None:
+    lines = [
+        f"# Eval Run — {dt.date.today().isoformat()}",
+        "",
+        f"- Cases: {summary['cases']}",
+        f"- Weighted pass rate: **{summary['pass_rate']}%**",
+        f"- Weighted pass/partial/total: "
+        f"{summary['weighted_pass']}/{summary['weighted_partial']}/{summary['weighted_total']}",
+        "",
+        "| ID | Section | Weight | Score |",
+        "|----|---------|--------|-------|",
+    ]
+    for r in results:
+        lines.append(f"| {r['id']} | {r['section']} | {r['weight']} | {r['score']} |")
+    lines += ["", "## Responses", ""]
+    for r in results:
+        lines += [
+            f"### {r['id']} ({r['score']})",
+            f"**Input:** {r['input']}",
+            "",
+            "**Response:**",
+            "",
+            "> " + r["response"].replace("\n", "\n> "),
+            "",
+        ]
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text("\n".join(lines), encoding="utf-8")
+    console.print(f"[cyan]Wrote results to {out}[/cyan]")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--section", default=None)
+    ap.add_argument("--out", default=None)
+    args = ap.parse_args()
+    results = run(args.section)
+    print_table(results)
+    summary = summarise(results)
+    console.print(
+        f"\n[bold]Weighted pass rate: {summary['pass_rate']}%[/bold] "
+        f"({summary['weighted_pass']}/{summary['weighted_total']})"
+    )
+    if args.out:
+        write_markdown(results, summary, Path(args.out))
+
+
+if __name__ == "__main__":
+    main()
