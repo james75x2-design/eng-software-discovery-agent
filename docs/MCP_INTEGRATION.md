@@ -22,26 +22,45 @@ The Product Help server is the only one aligned with *discovery* (system
 requirements, install guidance, troubleshooting). Vendor "in-application" MCP
 servers (including Bentley's) are out of scope for a discovery/governance agent.
 
-## Architecture (Phase 1)
+## Architecture
 ```
 DiscoveryAgent (ENABLE_MCP=true)
    -> create_react_agent(LLM, MCP tools, system+grounding)
         -> langchain-mcp-adapters MultiServerMCPClient
-             -> (stdio) local stub: mcp_servers/autodesk_help_stub.py
-                  tools: search_autodesk_help, get_product_system_requirements
+             -> stub  (MCP_MODE=stub):     stdio local mcp_servers/autodesk_help_stub.py
+             -> real  (MCP_MODE=autodesk): Streamable HTTP Autodesk Product Help endpoint
 ```
 - Grounding (BM25 over the approved catalogue) is still injected into the system
   prompt, so approval/licensing answers stay catalogue-grounded while the LLM can
   call Product Help tools for requirements/troubleshooting.
+- Tool-usage guidance is injected into the system prompt **only** when MCP is
+  enabled, so the base agent never references a tool it does not have.
 
-## Phase 2 (later): connect the real server
-Replace the stub with the real Autodesk Product Help MCP server. This is a
-**config-only** change in `app/mcp_client.py` `_server_config()`:
-- swap the local `command`/`args` (stdio) for the vendor endpoint (e.g. `http`
-  transport + URL), and add any required auth headers/token.
-No changes to the agent graph or tool-handling code are needed.
+## Phase 2: connect the real Autodesk Product Help MCP server
+
+The agent can connect to Autodesk's official, hosted **Product Help MCP server**
+(read-only search over help docs for 110+ products, launched April 2026). This is
+a **config-only** switch - no changes to the agent graph or tool handling.
+
+| Setting | Value |
+|---|---|
+| Endpoint | https://developer.api.autodesk.com/knowledge/public/v1/mcp |
+| Transport | Streamable HTTP |
+| Tools | get_available_products, search_help_content |
+| Auth | Public endpoint (no key). Some clients trigger an OAuth sign-in; an optional bearer token is supported via AUTODESK_MCP_TOKEN. |
+
+### Enable it
+```
+ENABLE_MCP=true MCP_MODE=autodesk python -m app.cli
+```
+The stub remains the default (MCP_MODE=stub) for credential-free demos.
+
+### Notes
+- The ReAct agent discovers tools dynamically, so the real server's tool names
+  work without code changes.
+- The base agent (ENABLE_MCP=false) still imports no MCP libraries.
 
 ## Governance notes
 - The stub sends nothing to the cloud and needs no credentials - safe for demos.
-- A real vendor server must be configured per its trust/auth requirements and
-  reviewed under organisational DLP policy before use with production data.
+- The real server is Autodesk-hosted and read-only. If used with any production
+  or sensitive workflow, review under organisational DLP policy first.

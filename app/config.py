@@ -18,20 +18,20 @@ MCP_SERVERS_DIR = ROOT / "mcp_servers"
 LLM_PROVIDER = os.getenv("LLM_PROVIDER", "groq").lower()
 LLM_MODEL = os.getenv("LLM_MODEL", "llama-3.3-70b-versatile")
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
-# Accept either GOOGLE_API_KEY or GEMINI_API_KEY (forgiving for forks).
 GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "") or os.getenv("GEMINI_API_KEY", "")
 
 # ---- Retrieval ----
 RAG_TOP_K = int(os.getenv("RAG_TOP_K", "4"))
 
-# ---- MCP (Phase 1: Autodesk Product Help layer) ----
-# Feature flag. When false, the agent runs the base retrieve->generate path
-# and no MCP libraries are imported. When true, MCP tools are loaded and the
-# agent can call them (tool-calling loop).
+# ---- MCP (Phase 1) ----
 ENABLE_MCP = os.getenv("ENABLE_MCP", "false").lower() in ("1", "true", "yes", "on")
-# Path to the local stub MCP server (Phase 1). In Phase 2, point the client at
-# the real Autodesk Product Help MCP server instead (config only, no code change).
 MCP_AUTODESK_HELP_SCRIPT = str(MCP_SERVERS_DIR / "autodesk_help_stub.py")
+
+# ---- MCP mode (Phase 2): "stub" (local demo) or "autodesk" (real remote server) ----
+MCP_MODE = os.getenv("MCP_MODE", "stub").lower()
+AUTODESK_MCP_URL = os.getenv("AUTODESK_MCP_URL", "https://developer.api.autodesk.com/knowledge/public/v1/mcp")
+AUTODESK_MCP_TRANSPORT = os.getenv("AUTODESK_MCP_TRANSPORT", "streamable_http")
+AUTODESK_MCP_TOKEN = os.getenv("AUTODESK_MCP_TOKEN", "")
 
 # ---- Behaviour ----
 DEFAULT_LANGUAGE = os.getenv("DEFAULT_LANGUAGE", "English (Australian)")
