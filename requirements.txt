@@ -1,8 +1,12 @@
-# Core (all pure-Python -> installs cleanly on Python 3.11-3.14)
+# Core (pure-Python -> installs cleanly on Python 3.11-3.14)
 langchain-core>=0.2.0
-langgraph>=0.1.0
+langgraph>=0.2.0
 langchain-groq>=0.1.0
 langchain-google-genai>=1.0.0
+
+# MCP (Phase 1: Autodesk Product Help layer) - lightweight, pure Python
+mcp>=1.0.0
+langchain-mcp-adapters>=0.3.0
 
 # Utilities
 python-dotenv>=1.0.0
@@ -14,4 +18,4 @@ rich>=13.7.0
 tabulate>=0.9.0
 
 # NOTE: Retrieval uses a built-in, dependency-free BM25 retriever (app/rag.py).
-# No faiss, torch, or sentence-transformers required -> fast, light installs.
+# No faiss, torch, or sentence-transformers required.

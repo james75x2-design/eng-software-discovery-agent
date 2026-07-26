@@ -1,9 +1,10 @@
-"""Interactive command-line chat. Usage: python -m app.cli"""
+"""Interactive chat. Usage: python -m app.cli"""
 from __future__ import annotations
 
 from rich.console import Console
 from rich.markdown import Markdown
 
+from app import config
 from app.agent import DiscoveryAgent
 
 console = Console()
@@ -11,9 +12,10 @@ console = Console()
 
 def main() -> None:
     agent = DiscoveryAgent()
+    mode = "MCP-enabled" if config.ENABLE_MCP else "base (no MCP)"
     console.print(
-        "[bold cyan]Engineering Software Discovery Agent[/bold cyan] "
-        "(type /quit to exit, /reset to clear history)\n"
+        f"[bold cyan]Engineering Software Discovery Agent[/bold cyan] "
+        f"[dim]({mode})[/dim]  (/quit to exit, /reset to clear)\n"
     )
     while True:
         try:
