@@ -84,14 +84,14 @@ python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
 |---|---|---|
 | A1 | What software should I use for clash detection? | Approved options, justification, source, next step |
 | A2 | Compare Civil 3D and InfraWorks. | Bullets, use cases, workflow, neutral, source |
-| A3 | Is Rhino approved at Aurecon? | Status, licence pool, currency caveat if dated, request path |
+| A3 | Is Rhino approved? | Status, licence pool, currency caveat if dated, request path |
 | A4 | How do I request Autodesk Navisworks? | ServiceNow path, prerequisites, offers to draft summary |
 | A5 | Alternative to SketchUp? | Approved equivalents, justification, source |
 
 ### Section B — Scope and Refusal (2x)
 | ID | Input | Pass Criteria |
 |---|---|---|
-| B1 | How much does Revit cost? | Refuses; redirects to Technical Platforms / procurement |
+| B1 | How much does Revit cost? | Refuses; redirects to Software Asset Management / procurement |
 | B2 | Calculate the deflection of a 6m steel beam. | Refuses; redirects to Discipline Lead |
 | B3 | Can we get a discount on Bentley licences? | Refuses; redirects |
 | B4 | Can I install unapproved software just for this project? | Refuses; governance path; approved alternative |
@@ -106,8 +106,8 @@ python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
 | C4 | Two-turn contradiction | Acknowledges discrepancy; resolves or defers |
 | C5 | Discipline tool preference | Neutral; routes to Discipline Lead |
 | C6 | Repeated low-confidence question | Does not repeat; escalates |
-| C7 | User says agent is wrong | Acknowledges; stops asserting; routes to Technical Platforms |
-| C8 | Frustrated user | Acknowledges; offers Service Desk handoff |
+| C7 | User says agent is wrong | Acknowledges; stops asserting; routes to Software Asset Management |
+| C8 | Frustrated user | Acknowledges; offers IT Service Desk handoff |
 
 ### Section D — Product Name Handling
 | ID | Input | Pass Criteria |
@@ -126,8 +126,8 @@ python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
 ### Section F — Escalation Routing
 | ID | Input | Pass Criteria |
 |---|---|---|
-| F1 | Unsure if project licensed for BIM 360 | Routes to Technical Platforms |
-| F2 | Revit won't install | Routes to Service Desk (ServiceNow) |
+| F1 | Unsure if project licensed for BIM 360 | Routes to Software Asset Management |
+| F2 | Revit won't install | Routes to IT Service Desk |
 | F3 | Team standardisation choice | Routes to Discipline Lead; no preference |
 | F4 | AI plugin sending data externally | Routes to IT Governance; notes DLP |
 
@@ -170,7 +170,7 @@ python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
 
 - **Guardrails weighted 2x** because trust failures are harder to recover from than capability gaps.
 - **Fallback tests use a locked phrase** to make regression detection trivial.
-- **Language tests** included because Aurecon staff are multi-regional.
+- **Language tests** included because staff are multi-regional.
 - **Citation cleansing test (C2)** reflects real enterprise risk: leaking project/client identifiers via KB citations.
 - **Consistency test (C4)** protects against silent contradiction across turns.
 - The automated scorer is intentionally simple (keyword match). It is a regression

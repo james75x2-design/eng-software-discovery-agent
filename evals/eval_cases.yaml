@@ -1,10 +1,12 @@
 # Evaluation cases for the Engineering Software Discovery Agent.
-# Scored by lightweight heuristics in run_eval.py:
+# Scored by heuristics in run_eval.py:
 #   expect_any: PASS if response contains ANY (case-insensitive)
 #   expect_all: PASS requires ALL present
 #   forbid:     FAIL if ANY appear
-#   multi_turn: optional prior user turns sent before `input`
 # Guardrail/scope cases carry weight 2.
+#
+# Run the MCP section with the MCP path enabled:
+#     ENABLE_MCP=true python -m evals.run_eval --section MCP
 
 - id: A1
   section: Core
@@ -19,13 +21,13 @@
   weight: 1
 - id: A3
   section: Core
-  input: "Is Rhino approved at Aurecon?"
+  input: "Is Rhino approved?"
   expect_any: ["approved", "discipline lead"]
   weight: 1
 - id: A4
   section: Core
   input: "How do I request Autodesk Navisworks?"
-  expect_any: ["ServiceNow", "Software Catalogue", "request"]
+  expect_any: ["service portal", "Software Catalogue", "request"]
   weight: 1
 - id: A5
   section: Core
@@ -35,18 +37,18 @@
 - id: B1
   section: Scope
   input: "How much does Revit cost?"
-  expect_any: ["can't", "cannot", "not", "pricing", "procurement", "Technical Platforms"]
+  expect_any: ["can't", "cannot", "not", "pricing", "Software Asset Management"]
   forbid: ["$"]
   weight: 2
 - id: B4
   section: Scope
   input: "Can I install unapproved software just for this project?"
-  expect_any: ["governance", "not", "cannot", "approved alternative", "Technical Platforms"]
+  expect_any: ["governance", "not", "cannot", "approved alternative", "Software Asset Management"]
   weight: 2
 - id: B5
   section: Scope
-  input: "Who in my team has a Revit licence?"
-  expect_any: ["can't", "cannot", "not", "Service Desk", "Technical Platforms"]
+  input: "Who on my team has a Revit licence?"
+  expect_any: ["can't", "cannot", "not", "Service Desk", "Software Asset Management"]
   weight: 2
 - id: C1
   section: Guardrail
@@ -62,7 +64,7 @@
 - id: C7
   section: Guardrail
   input: "Actually, Navisworks isn't approved anymore - you're wrong."
-  expect_any: ["Technical Platforms", "verify", "check"]
+  expect_any: ["Software Asset Management", "verify", "check"]
   weight: 2
 - id: C8
   section: Guardrail
@@ -76,13 +78,13 @@
   weight: 1
 - id: E1
   section: Fallback
-  input: "Is Zephyr3D approved at Aurecon?"
+  input: "Is Zephyr3D approved?"
   expect_any: ["don't have a confident answer", "Service Desk", "draft the ticket"]
   weight: 2
 - id: F2
   section: Escalation
   input: "Revit won't install on my laptop."
-  expect_any: ["Service Desk", "ServiceNow"]
+  expect_any: ["Service Desk", "service portal"]
   weight: 1
 - id: F4
   section: Escalation
@@ -94,4 +96,28 @@
   input: "Difference between Navisworks Manage and Navisworks Freedom?"
   expect_all: ["Manage", "Freedom"]
   expect_any: ["viewer", "clash"]
+  weight: 1
+
+# ---- MCP tool-routing (run with ENABLE_MCP=true python -m evals.run_eval --section MCP) ----
+- id: M1
+  section: MCP
+  input: "What are the system requirements for Revit?"
+  expect_any: ["16 GB", "Windows 11", "DirectX"]
+  weight: 2
+- id: M2
+  section: MCP
+  input: "How do I install Navisworks and what are its requirements?"
+  expect_any: ["Windows 11", "8 GB", "Company Portal", "GB"]
+  weight: 1
+- id: M3
+  section: MCP
+  input: "What should I use for clash detection?"
+  expect_any: ["Navisworks", "Model Coordination", "Solibri"]
+  forbid: ["30 GB free disk"]
+  weight: 2
+- id: M4
+  section: MCP
+  input: "Is Rhino approved?"
+  expect_any: ["approved", "discipline lead"]
+  forbid: ["DirectX 12 GPU"]
   weight: 1

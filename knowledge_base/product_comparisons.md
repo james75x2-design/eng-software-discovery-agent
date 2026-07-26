@@ -1,7 +1,7 @@
 # Product Comparison Guidance (SAMPLE / ILLUSTRATIVE)
 
-> DISCLAIMER: Sample data for portfolio demonstration only.
-> Last confirmed: 2026-06-01 (sample date).
+> DISCLAIMER: Sample data for a personal portfolio project. Illustrative only.
+> Last confirmed: 2026-06-01 (sample).
 
 ## Civil 3D vs InfraWorks
 - **Autodesk Civil 3D**: detailed civil design — corridors, grading, drainage, delivery-grade documentation. Use for detailed design.
@@ -14,7 +14,7 @@
 - Choose Manage for coordination work; Freedom for viewing only.
 
 ## Revit vs ArchiCAD (architecture)
-- **Autodesk Revit**: dominant multi-discipline BIM authoring at Aurecon; broad interoperability.
+- **Autodesk Revit**: widely used multi-discipline BIM authoring; broad interoperability.
 - **Graphisoft ArchiCAD**: approved on a limited/discipline-specific basis.
 - Both are approved options for architectural authoring. Standardisation for a team is a Discipline Lead decision — present neutrally and route the choice to the Discipline Lead.
 

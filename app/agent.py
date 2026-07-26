@@ -3,13 +3,14 @@
 Two paths, selected by config.ENABLE_MCP:
 
 - ENABLE_MCP = false (default):
-    Base LangGraph graph  retrieve -> generate  (no MCP libs imported).
+    Base LangGraph graph  retrieve -> generate  (no MCP libs imported, and NO
+    tool guidance in the system prompt so the agent never mentions tools it
+    does not have).
 
 - ENABLE_MCP = true:
-    A tool-calling ReAct agent (langgraph.prebuilt.create_react_agent) that is
-    given the MCP tools AND the retrieved KB grounding in its system prompt.
-    This lets the model call the Autodesk Product Help tools when relevant while
-    still grounding approval/licensing answers in the catalogue.
+    A tool-calling ReAct agent (langgraph.prebuilt.create_react_agent) given the
+    MCP tools AND the retrieved KB grounding. Tool-usage guidance is injected
+    ONLY in this mode.
 
 Both paths keep conversation history so the consistency guardrail can fire.
 """
@@ -31,6 +32,24 @@ from app.llm import get_llm
 
 _SYSTEM_PROMPT = config.load_system_prompt()
 
+# Injected ONLY when MCP is enabled (Option 2: no tool talk in base mode).
+_TOOL_GUIDANCE = (
+    "\n\n## Using tools\n"
+    "- An Autodesk Product Help tool is available. Use it to fetch current system "
+    "requirements, installation guidance, or troubleshooting steps when the user "
+    "asks about them.\n"
+    "- Prefer the approved software catalogue for approval/licensing status, and "
+    "the help tool for product usage/requirements/troubleshooting detail.\n"
+    "- Only call a tool when it is relevant. Do not call tools for approval-status "
+    "questions the catalogue already answers.\n"
+    "- After using a tool, cite it as \"Source: Autodesk Product Help\"."
+)
+
+
+def tool_guidance() -> str:
+    """Return tool-usage guidance only when MCP is enabled; else empty string."""
+    return _TOOL_GUIDANCE if config.ENABLE_MCP else ""
+
 
 def _last_user_text(messages: List[BaseMessage]) -> str:
     for m in reversed(messages):
@@ -39,13 +58,12 @@ def _last_user_text(messages: List[BaseMessage]) -> str:
     return ""
 
 
-def _system_with_grounding(query: str) -> str:
-    grounding = rag.format_context(rag.retrieve(query))
+def _system_content(grounding: str) -> str:
     return (
-        f"{_SYSTEM_PROMPT}\n\n"
+        f"{_SYSTEM_PROMPT}{tool_guidance()}\n\n"
         f"## Retrieved grounding (cite by source title only)\n{grounding}\n\n"
-        f"If grounding is NO_GROUNDING_FOUND or does not answer the question, "
-        f"use the Service Desk fallback rather than inventing an answer.\n"
+        f"If grounding is NO_GROUNDING_FOUND or does not answer the question, use "
+        f"the IT Service Desk fallback rather than inventing an answer.\n"
         f"Default language if unclear: {config.DEFAULT_LANGUAGE}."
     )
 
@@ -59,21 +77,13 @@ class AgentState(TypedDict):
 
 
 def _retrieve_node(state: AgentState) -> AgentState:
-    query = _last_user_text(state["messages"])
-    state["context"] = rag.format_context(rag.retrieve(query))
+    state["context"] = rag.format_context(rag.retrieve(_last_user_text(state["messages"])))
     return state
 
 
 def _generate_node(state: AgentState) -> AgentState:
     llm = get_llm()
-    grounding = state.get("context", "NO_GROUNDING_FOUND")
-    system = SystemMessage(
-        content=(
-            f"{_SYSTEM_PROMPT}\n\n## Retrieved grounding (cite by source title only)\n{grounding}\n\n"
-            f"If grounding is NO_GROUNDING_FOUND or does not answer the question, use the Service Desk "
-            f"fallback rather than inventing an answer.\nDefault language if unclear: {config.DEFAULT_LANGUAGE}."
-        )
-    )
+    system = SystemMessage(content=_system_content(state.get("context", "NO_GROUNDING_FOUND")))
     response = llm.invoke([system, *state["messages"]])
     state["messages"].append(AIMessage(content=response.content))
     return state
@@ -99,20 +109,16 @@ class DiscoveryAgent:
         self.history: List[BaseMessage] = []
         self._mcp_enabled = config.ENABLE_MCP
         self._base_graph = None
-        self._mcp_tools = None  # cached loaded MCP tools
-
+        self._mcp_tools = None
         if not self._mcp_enabled:
             self._base_graph = _build_base_graph()
 
-    # ---- base path ----
     def _ask_base(self, user_text: str) -> str:
         self.history.append(HumanMessage(content=user_text))
-        state: AgentState = {"messages": self.history, "context": ""}
-        result = self._base_graph.invoke(state)
+        result = self._base_graph.invoke({"messages": self.history, "context": ""})
         self.history = result["messages"]
         return self.history[-1].content
 
-    # ---- MCP path ----
     async def _ensure_mcp_tools(self):
         if self._mcp_tools is None:
             from app.mcp_client import load_mcp_tools
@@ -121,18 +127,14 @@ class DiscoveryAgent:
 
     async def _ask_mcp_async(self, user_text: str) -> str:
         from langgraph.prebuilt import create_react_agent
-
         tools = await self._ensure_mcp_tools()
         llm = get_llm()
-        system = _system_with_grounding(user_text)
-        agent = create_react_agent(llm, tools, prompt=system)
-
+        grounding = rag.format_context(rag.retrieve(user_text))
+        agent = create_react_agent(llm, tools, prompt=_system_content(grounding))
         self.history.append(HumanMessage(content=user_text))
         result = await agent.ainvoke({"messages": self.history})
-        # create_react_agent returns the full message list under "messages".
         msgs = result["messages"]
         self.history = msgs
-        # Return the last AI message content.
         for m in reversed(msgs):
             if isinstance(m, AIMessage) and m.content:
                 return m.content
@@ -141,11 +143,8 @@ class DiscoveryAgent:
     def _ask_mcp(self, user_text: str) -> str:
         return asyncio.run(self._ask_mcp_async(user_text))
 
-    # ---- unified entry ----
     def ask(self, user_text: str) -> str:
-        if self._mcp_enabled:
-            return self._ask_mcp(user_text)
-        return self._ask_base(user_text)
+        return self._ask_mcp(user_text) if self._mcp_enabled else self._ask_base(user_text)
 
     def reset(self) -> None:
         self.history = []

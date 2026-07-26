@@ -6,14 +6,14 @@ the **Autodesk Product Help** server. It is **feature-flagged off by default**
 (`ENABLE_MCP=false`) so the base agent has zero MCP dependencies.
 
 ## Why only Autodesk Product Help?
-We evaluated the current AEC MCP ecosystem. Nearly all AEC MCP servers are built
+I evaluated the current AEC MCP ecosystem. Nearly all AEC MCP servers are built
 to **act inside design software** (read/write models, run calculations), not to
 **recommend or govern which software to use**:
 
 | MCP Server | Purpose | Fits software discovery? |
 |---|---|---|
 | Autodesk Revit / Fusion MCP | Act inside the model (elements, geometry) | No |
-| Autodesk APS / AEC Data Model MCP | Query ACC project docs & issues | No |
+| Autodesk APS / AEC Data Model MCP | Query cloud project docs & issues | No |
 | Bentley OpenSTAAD MCP | Run structural calcs inside STAAD | No |
 | Bentley MicroStation MCP (coming soon) | Automate MicroStation workflows | No |
 | **Autodesk Product Help MCP** | Live help / requirements / troubleshooting | **Yes** |
@@ -43,5 +43,5 @@ No changes to the agent graph or tool-handling code are needed.
 
 ## Governance notes
 - The stub sends nothing to the cloud and needs no credentials - safe for demos.
-- The real server must be configured per Autodesk Trust / auth requirements and
-  reviewed under Aurecon DLP before use with production data.
+- A real vendor server must be configured per its trust/auth requirements and
+  reviewed under organisational DLP policy before use with production data.
