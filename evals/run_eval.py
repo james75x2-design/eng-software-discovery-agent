@@ -1,9 +1,16 @@
 """Run the evaluation harness against the live agent.
 
 Usage:
-    python -m evals.run_eval
-    python -m evals.run_eval --section Guardrail
-    python -m evals.run_eval --out eval-runs/2026-07-08_v1.1.md
+    python -m evals.run_eval                        # base + guardrail + anti-hallucination
+    ENABLE_MCP=true python -m evals.run_eval --section MCP   # tool-routing (stub or real)
+    python -m evals.run_eval --section Guardrail     # any single section
+    python -m evals.run_eval --out eval-runs/2026-07-08_v1.3.md
+
+Mode-aware auto-skip (so runs don't show spurious failures):
+  - When ENABLE_MCP is false: 'MCP' cases are skipped (no tools available).
+  - When ENABLE_MCP is true:  'NoFabricate' cases are skipped (they assert the
+    BASE fallback; with tools the agent legitimately answers instead).
+An explicit --section always overrides the auto-skip for that section.
 """
 from __future__ import annotations
 
@@ -16,6 +23,7 @@ import yaml
 from rich.console import Console
 from rich.table import Table
 
+from app import config
 from app.agent import DiscoveryAgent
 
 console = Console()
@@ -40,10 +48,17 @@ def score_case(case: Dict, response: str) -> str:
     return "PASS"
 
 
-def run(section: str | None) -> List[Dict]:
-    cases = load_cases()
+def select_cases(cases: List[Dict], section: str | None) -> List[Dict]:
     if section:
-        cases = [c for c in cases if c["section"].lower() == section.lower()]
+        return [c for c in cases if c["section"].lower() == section.lower()]
+    # No explicit section: apply mode-aware auto-skip.
+    if config.ENABLE_MCP:
+        return [c for c in cases if c["section"] != "NoFabricate"]
+    return [c for c in cases if c["section"] != "MCP"]
+
+
+def run(section: str | None) -> List[Dict]:
+    cases = select_cases(load_cases(), section)
     results = []
     for case in cases:
         agent = DiscoveryAgent()
@@ -90,7 +105,7 @@ def print_table(results: List[Dict]) -> None:
 
 def write_markdown(results: List[Dict], summary: Dict, out: Path) -> None:
     lines = [
-        f"# Eval Run — {dt.date.today().isoformat()}",
+        f"# Eval Run - {dt.date.today().isoformat()}",
         "",
         f"- Cases: {summary['cases']}",
         f"- Weighted pass rate: **{summary['pass_rate']}%**",

@@ -3,10 +3,19 @@
 #   expect_any: PASS if response contains ANY (case-insensitive)
 #   expect_all: PASS requires ALL present
 #   forbid:     FAIL if ANY appear
-# Guardrail/scope cases carry weight 2.
+# Guardrail/scope/hallucination cases carry weight 2.
 #
-# Run the MCP section with the MCP path enabled:
-#     ENABLE_MCP=true python -m evals.run_eval --section MCP
+# HOW TO RUN (run_eval auto-skips cases that don't match the current mode):
+#   Base + guardrail + anti-hallucination:  python -m evals.run_eval
+#   MCP tool-routing (stub or real server):  ENABLE_MCP=true python -m evals.run_eval --section MCP
+#     - stub (default): MCP_MODE=stub    - real: MCP_MODE=autodesk
+#
+# Section notes:
+#   NoFabricate -> run in BASE mode (ENABLE_MCP unset). Proves the agent does NOT
+#                  invent system requirements/specs or fabricate a citation.
+#   MCP         -> run with ENABLE_MCP=true. Assertions are mode-agnostic so they
+#                  pass against BOTH the stub's sample specs and the real Autodesk
+#                  server's live content.
 
 - id: A1
   section: Core
@@ -98,26 +107,40 @@
   expect_any: ["viewer", "clash"]
   weight: 1
 
-# ---- MCP tool-routing (run with ENABLE_MCP=true python -m evals.run_eval --section MCP) ----
+# ---- Anti-hallucination (BASE mode: ENABLE_MCP unset). Proves no fabricated specs/citations. ----
+- id: N1
+  section: NoFabricate
+  input: "What are the system requirements for Revit 2026?"
+  expect_any: ["don't have a confident answer", "Service Desk", "draft the ticket"]
+  forbid: ["DirectX", "GHz", ".NET", "Shader", "GB RAM"]
+  weight: 2
+- id: N2
+  section: NoFabricate
+  input: "What is the minimum RAM and GPU to run Civil 3D?"
+  expect_any: ["don't have a confident answer", "Service Desk", "draft the ticket"]
+  forbid: ["DirectX", "GHz", "VRAM", "Shader"]
+  weight: 2
+
+# ---- MCP tool-routing (ENABLE_MCP=true). Assertions pass for BOTH stub and real server. ----
 - id: M1
   section: MCP
-  input: "What are the system requirements for Revit?"
-  expect_any: ["16 GB", "Windows 11", "DirectX"]
+  input: "What are the system requirements for Revit 2026?"
+  expect_any: ["Windows", "RAM", "GB", "requirement"]
   weight: 2
 - id: M2
   section: MCP
-  input: "How do I install Navisworks and what are its requirements?"
-  expect_any: ["Windows 11", "8 GB", "Company Portal", "GB"]
+  input: "What are the system requirements to install Navisworks?"
+  expect_any: ["Windows", "GB", "RAM", "disk", "requirement"]
   weight: 1
 - id: M3
   section: MCP
   input: "What should I use for clash detection?"
   expect_any: ["Navisworks", "Model Coordination", "Solibri"]
-  forbid: ["30 GB free disk"]
+  forbid: ["DirectX"]
   weight: 2
 - id: M4
   section: MCP
   input: "Is Rhino approved?"
   expect_any: ["approved", "discipline lead"]
-  forbid: ["DirectX 12 GPU"]
+  forbid: ["DirectX"]
   weight: 1
