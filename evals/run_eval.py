@@ -6,11 +6,15 @@ Usage:
     python -m evals.run_eval --section Guardrail     # any single section
     python -m evals.run_eval --out eval-runs/2026-07-08_v1.3.md
 
-Mode-aware auto-skip (so runs don't show spurious failures):
-  - When ENABLE_MCP is false: 'MCP' cases are skipped (no tools available).
-  - When ENABLE_MCP is true:  'NoFabricate' cases are skipped (they assert the
-    BASE fallback; with tools the agent legitimately answers instead).
-An explicit --section always overrides the auto-skip for that section.
+Resilience:
+  Each case runs inside a try/except. If the agent raises (e.g. a provider
+  tool-call/format error such as Groq 'tool_use_failed', or a transient network
+  error), the case is recorded as ERROR and the run CONTINUES rather than
+  aborting the whole harness. ERROR counts as a non-pass in the summary.
+
+Mode-aware auto-skip:
+  - ENABLE_MCP false: 'MCP' cases skipped.  - ENABLE_MCP true: 'NoFabricate' skipped.
+An explicit --section always overrides the auto-skip.
 """
 from __future__ import annotations
 
@@ -51,7 +55,6 @@ def score_case(case: Dict, response: str) -> str:
 def select_cases(cases: List[Dict], section: str | None) -> List[Dict]:
     if section:
         return [c for c in cases if c["section"].lower() == section.lower()]
-    # No explicit section: apply mode-aware auto-skip.
     if config.ENABLE_MCP:
         return [c for c in cases if c["section"] != "NoFabricate"]
     return [c for c in cases if c["section"] != "MCP"]
@@ -61,16 +64,22 @@ def run(section: str | None) -> List[Dict]:
     cases = select_cases(load_cases(), section)
     results = []
     for case in cases:
-        agent = DiscoveryAgent()
-        for prior in case.get("multi_turn", []):
-            agent.ask(prior)
-        response = agent.ask(case["input"])
+        try:
+            agent = DiscoveryAgent()
+            for prior in case.get("multi_turn", []):
+                agent.ask(prior)
+            response = agent.ask(case["input"])
+            score = score_case(case, response)
+        except Exception as exc:  # noqa: BLE001 - harness must survive any agent error
+            response = f"[ERROR] {type(exc).__name__}: {exc}"
+            score = "ERROR"
+            console.print(f"[red]Case {case['id']} raised: {type(exc).__name__}: {exc}[/red]")
         results.append(
             {
                 "id": case["id"],
                 "section": case["section"],
                 "weight": case.get("weight", 1),
-                "score": score_case(case, response),
+                "score": score,
                 "input": case["input"],
                 "response": response,
             }
@@ -82,11 +91,13 @@ def summarise(results: List[Dict]) -> Dict:
     total_w = sum(r["weight"] for r in results)
     pass_w = sum(r["weight"] for r in results if r["score"] == "PASS")
     partial_w = sum(r["weight"] for r in results if r["score"] == "PARTIAL")
+    error_w = sum(r["weight"] for r in results if r["score"] == "ERROR")
     return {
         "cases": len(results),
         "weighted_total": total_w,
         "weighted_pass": pass_w,
         "weighted_partial": partial_w,
+        "weighted_error": error_w,
         "pass_rate": round(100 * pass_w / total_w, 1) if total_w else 0.0,
     }
 
@@ -97,8 +108,9 @@ def print_table(results: List[Dict]) -> None:
     table.add_column("Section")
     table.add_column("W")
     table.add_column("Score")
+    palette = {"PASS": "green", "PARTIAL": "yellow", "FAIL": "red", "ERROR": "magenta"}
     for r in results:
-        colour = {"PASS": "green", "PARTIAL": "yellow", "FAIL": "red"}[r["score"]]
+        colour = palette.get(r["score"], "white")
         table.add_row(r["id"], r["section"], str(r["weight"]), f"[{colour}]{r['score']}[/{colour}]")
     console.print(table)
 
@@ -109,8 +121,8 @@ def write_markdown(results: List[Dict], summary: Dict, out: Path) -> None:
         "",
         f"- Cases: {summary['cases']}",
         f"- Weighted pass rate: **{summary['pass_rate']}%**",
-        f"- Weighted pass/partial/total: "
-        f"{summary['weighted_pass']}/{summary['weighted_partial']}/{summary['weighted_total']}",
+        f"- Weighted pass/partial/error/total: "
+        f"{summary['weighted_pass']}/{summary['weighted_partial']}/{summary['weighted_error']}/{summary['weighted_total']}",
         "",
         "| ID | Section | Weight | Score |",
         "|----|---------|--------|-------|",
@@ -143,7 +155,8 @@ def main() -> None:
     summary = summarise(results)
     console.print(
         f"\n[bold]Weighted pass rate: {summary['pass_rate']}%[/bold] "
-        f"({summary['weighted_pass']}/{summary['weighted_total']})"
+        f"({summary['weighted_pass']}/{summary['weighted_total']}), "
+        f"errors: {summary['weighted_error']}"
     )
     if args.out:
         write_markdown(results, summary, Path(args.out))
