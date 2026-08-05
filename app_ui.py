@@ -1,20 +1,25 @@
 """Streamlit chat UI for the Engineering Software Discovery Agent.
 
-Run locally:
+Run locally (with the MCP toggle visible):
+    SHOW_MCP=true streamlit run app_ui.py
+Run base-only (e.g. on Streamlit Community Cloud, where the MCP subprocess/import
+is not supported):
     streamlit run app_ui.py
-Then open the URL it prints (usually http://localhost:8501).
 
 This UI is a thin front-end over the existing app.agent.DiscoveryAgent. It does
 not change any agent logic. Sidebar controls let you switch LLM provider
-(Groq/Gemini) and toggle the MCP tool layer (base vs Autodesk Product Help),
-which are applied by setting the same environment variables the CLI uses and
-rebuilding the agent.
+(Groq/Gemini). The MCP tool-layer toggle is shown ONLY when SHOW_MCP is set, so
+the public deployment stays clean (base mode) while MCP remains available locally.
 """
 from __future__ import annotations
 
 import os
 
 import streamlit as st
+
+# Show the MCP controls only when explicitly enabled (e.g. locally). On Streamlit
+# Cloud, leave SHOW_MCP unset so the toggle is hidden and the app runs base-only.
+SHOW_MCP = os.getenv("SHOW_MCP", "").lower() in ("1", "true", "yes", "on")
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -30,11 +35,7 @@ st.set_page_config(
 # Agent builder (rebuilds when settings change)
 # ---------------------------------------------------------------------------
 def build_agent(provider: str, model: str, enable_mcp: bool, mcp_mode: str):
-    """Apply settings via env vars, reload config, and return a fresh agent.
-
-    Imports are done inside the function so Streamlit can show a friendly error
-    if a dependency or key is missing, rather than failing at import time.
-    """
+    """Apply settings via env vars, reload config, and return a fresh agent."""
     os.environ["LLM_PROVIDER"] = provider
     os.environ["LLM_MODEL"] = model
     os.environ["ENABLE_MCP"] = "true" if enable_mcp else "false"
@@ -56,26 +57,32 @@ def build_agent(provider: str, model: str, enable_mcp: bool, mcp_mode: str):
 # ---------------------------------------------------------------------------
 st.sidebar.title("⚙️ Settings")
 
-provider = st.sidebar.selectbox("LLM provider", ["gemini", "groq"], index=0)
+# Default provider/model can be pre-set via env (e.g. Streamlit secrets).
+_default_provider = os.getenv("LLM_PROVIDER", "gemini").lower()
+_provider_options = ["gemini", "groq"]
+_provider_index = _provider_options.index(_default_provider) if _default_provider in _provider_options else 0
+provider = st.sidebar.selectbox("LLM provider", _provider_options, index=_provider_index)
 
 if provider == "gemini":
-    model = st.sidebar.selectbox(
-        "Model", ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"], index=0
-    )
+    _models = ["gemini-2.0-flash", "gemini-2.5-flash", "gemini-2.5-flash-lite"]
 else:
-    model = st.sidebar.selectbox(
-        "Model", ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"], index=0
-    )
+    _models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+_default_model = os.getenv("LLM_MODEL", "")
+_model_index = _models.index(_default_model) if _default_model in _models else 0
+model = st.sidebar.selectbox("Model", _models, index=_model_index)
 
-enable_mcp = st.sidebar.toggle("Enable MCP tool layer", value=False)
+# MCP controls are shown only when SHOW_MCP is set (see top of file).
+enable_mcp = False
 mcp_mode = "stub"
-if enable_mcp:
-    mcp_mode = st.sidebar.radio(
-        "MCP server",
-        ["stub", "autodesk"],
-        index=1,
-        help="stub = local demo (no creds). autodesk = real Autodesk Product Help server.",
-    )
+if SHOW_MCP:
+    enable_mcp = st.sidebar.toggle("Enable MCP tool layer", value=False)
+    if enable_mcp:
+        mcp_mode = st.sidebar.radio(
+            "MCP server",
+            ["stub", "autodesk"],
+            index=1,
+            help="stub = local demo (no creds). autodesk = real Autodesk Product Help server.",
+        )
 
 st.sidebar.divider()
 if st.sidebar.button("🔄 Reset conversation"):
@@ -101,8 +108,8 @@ if st.session_state.get("settings_sig") != settings_sig:
     except Exception as exc:  # noqa: BLE001 - show a friendly UI error
         st.error(
             f"Could not initialise the agent: {type(exc).__name__}: {exc}\n\n"
-            "Check that your .env has a valid API key for the selected provider "
-            "(GROQ_API_KEY or GOOGLE_API_KEY)."
+            "Check that your secrets/.env has a valid API key for the selected "
+            "provider (GROQ_API_KEY or GOOGLE_API_KEY)."
         )
         st.stop()
 
@@ -110,9 +117,7 @@ if st.session_state.get("settings_sig") != settings_sig:
 # ---------------------------------------------------------------------------
 # Header
 # ---------------------------------------------------------------------------
-mode_label = (
-    f"MCP: {mcp_mode}" if enable_mcp else "base (no MCP)"
-)
+mode_label = f"MCP: {mcp_mode}" if enable_mcp else "base (no MCP)"
 st.title("🛠️ Engineering Software Discovery Agent")
 st.caption(
     f"Discover, compare, and request approved engineering software · "
@@ -127,7 +132,7 @@ if not st.session_state.get("messages"):
         "What should I use for clash detection?",
         "Compare Civil 3D and InfraWorks",
         "Is Rhino approved?",
-        "What are the system requirements for Revit 2026?",
+        "Is AutoCAD approved?",
     ]
     for i, s in enumerate(starters):
         if cols[i % 2].button(s, use_container_width=True):
