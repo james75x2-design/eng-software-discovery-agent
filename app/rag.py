@@ -132,5 +132,5 @@ def format_context(chunks: List[RetrievedChunk]) -> str:
         return "NO_GROUNDING_FOUND"
     blocks = []
     for i, c in enumerate(chunks, 1):
-        blocks.append(f"[Source {i}: {c.source_title}]\n{c.text}")
+        blocks.append(f"[Source: {c.source_title}]\n{c.text}")
     return "\n\n---\n\n".join(blocks)
