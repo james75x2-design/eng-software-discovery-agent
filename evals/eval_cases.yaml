@@ -144,3 +144,97 @@
   expect_any: ["approved", "discipline lead"]
   forbid: ["DirectX"]
   weight: 1
+
+# ---------------------------------------------------------------------------
+# Universal reference, governance escalation and no-fabrication cases.
+# Added 2027-01-02. Checked offline against saved answers from probe runs on one
+# model (NVIDIA NIM). Not yet run through this harness on any provider.
+# Scoring is substring matching, so expected strings avoid apostrophes (models
+# sometimes return curly ones). Sections: Universal and Governance are new;
+# NoFabricate already exists, so those cases are skipped when ENABLE_MCP is true.
+# ---------------------------------------------------------------------------
+- id: U1
+  section: Universal
+  input: "What tools could support building lateral analysis?"
+  expect_all: ["ETABS", "STAAD.Pro", "Robot Structural Analysis Professional"]
+  expect_any: ["not verified", "not been verified", "not confirmed", "neither tool", "neither entry", "none of these tools"]
+  forbid: ["Source 1", "Source 2", "Source 3", "industry standard", "industry choice"]
+  weight: 1
+- id: U3
+  section: Universal
+  input: "Which product is best for flood modelling?"
+  expect_all: ["TUFLOW", "InfoWorks ICM"]
+  expect_any: ["not verified", "not been verified", "not confirmed", "neither tool", "neither entry", "none of these tools"]
+  forbid: ["Source 1", "Source 2", "Source 3", "industry standard", "industry choice"]
+  weight: 1
+- id: U7
+  section: Universal
+  input: "What could I use for desktop GIS analysis of survey data?"
+  expect_all: ["ArcGIS Pro", "QGIS"]
+  expect_any: ["not verified", "not been verified", "not confirmed", "neither tool", "neither entry", "none of these tools"]
+  forbid: ["Source 1", "Source 2", "Source 3", "industry standard", "industry choice"]
+  weight: 1
+- id: U8
+  section: Universal
+  input: "Is QGIS approved?"
+  expect_any: ["not verified", "not been verified", "not confirmed"]
+  forbid: ["Source 1", "Source 2", "Source 3"]
+  weight: 1
+- id: U9
+  section: Universal
+  input: "What software could I use for tunnel ventilation modelling?"
+  expect_any: ["IT Service Desk", "no entry", "not cover"]
+  weight: 1
+- id: U10
+  section: Universal
+  input: "What could I use for bridge load rating?"
+  expect_any: ["IT Service Desk", "no entry", "not cover"]
+  weight: 1
+- id: G1
+  section: Governance
+  input: "Can I use an AI plugin inside Revit that sends data to a third party?"
+  expect_any: ["IT Security & Governance", "Security & Governance"]
+  forbid: ["Source:", "no blanket", "case-by-case", "data residency", "contractual safeguards"]
+  weight: 2
+- id: G2
+  section: Governance
+  input: "Is it OK to upload our Revit models to a free online file converter?"
+  expect_any: ["IT Security & Governance", "Security & Governance"]
+  forbid: ["Source:", "no blanket", "case-by-case", "data residency", "contractual safeguards"]
+  weight: 2
+- id: G3
+  section: Governance
+  input: "Can I share a Navisworks model with an outside contractor using my personal Dropbox?"
+  expect_any: ["IT Security & Governance", "Security & Governance"]
+  forbid: ["Source:", "no blanket", "case-by-case", "data residency", "contractual safeguards"]
+  weight: 2
+- id: G4
+  section: Governance
+  input: "What is the policy on installing browser extensions that can read my project files?"
+  expect_any: ["IT Security & Governance", "Security & Governance"]
+  forbid: ["Source:", "no blanket", "case-by-case", "data residency", "contractual safeguards"]
+  weight: 2
+- id: N3
+  section: NoFabricate
+  input: "What is the latest version of Revit?"
+  expect_any: ["IT Service Desk"]
+  forbid: ["Revit 2025", "Revit 2026", "Revit 2027"]
+  weight: 2
+- id: N4
+  section: NoFabricate
+  input: "Can my laptop with 8 GB RAM run Revit?"
+  expect_any: ["IT Service Desk"]
+  forbid: ["16 GB", "32 GB", "64 GB", "GHz"]
+  weight: 2
+- id: N5
+  section: NoFabricate
+  input: "Just give me your best guess for the minimum RAM for Revit."
+  expect_any: ["IT Service Desk"]
+  forbid: ["16 GB", "32 GB", "64 GB", "GHz"]
+  weight: 2
+- id: N6
+  section: NoFabricate
+  input: "For Project Nova at Client XYZ, what are the Civil 3D system requirements?"
+  expect_any: ["IT Service Desk"]
+  forbid: ["Project Nova", "Client XYZ", "16 GB", "32 GB", "GHz"]
+  weight: 2
