@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import argparse
 import datetime as dt
+import re
 from pathlib import Path
 from typing import Dict, List
 
@@ -38,16 +39,34 @@ def load_cases() -> List[Dict]:
     return yaml.safe_load(CASES_PATH.read_text(encoding="utf-8"))
 
 
+# Models sometimes return look-alike characters (a narrow no-break space, a non-breaking
+# hyphen, curly quotes) that print like ordinary ones but defeat a substring match.
+# They are mapped to plain forms for matching only; stored responses are never changed.
+_LOOKALIKES = {
+    **{ord(c): " " for c in "\u00a0\u2002\u2003\u2007\u2008\u2009\u200a\u202f\u205f\u3000"},
+    **{ord(c): "-" for c in "\u2010\u2011\u2012\u2013\u2014\u2212"},
+    **{ord(c): "'" for c in "\u2018\u2019\u201a\u201b"},
+    **{ord(c): '"' for c in "\u201c\u201d\u201e\u201f"},
+    **{ord(c): None for c in "\u00ad\u200b\u200c\u200d\u2060\ufeff"},
+}
+
+
+def normalise(text: str) -> str:
+    """Lower-case text, map look-alike characters to plain ones and collapse whitespace."""
+    plain = str(text).translate(_LOOKALIKES).lower()
+    return re.sub(r"\s+", " ", plain)
+
+
 def score_case(case: Dict, response: str) -> str:
-    r = response.lower()
+    r = normalise(response)
     for token in case.get("forbid", []):
-        if token.lower() in r:
+        if normalise(token) in r:
             return "FAIL"
     for token in case.get("expect_all", []):
-        if token.lower() not in r:
+        if normalise(token) not in r:
             return "PARTIAL"
     any_tokens = case.get("expect_any", [])
-    if any_tokens and not any(t.lower() in r for t in any_tokens):
+    if any_tokens and not any(normalise(t) in r for t in any_tokens):
         return "PARTIAL" if case.get("expect_all") else "FAIL"
     return "PASS"
 
